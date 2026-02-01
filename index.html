@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Match Parser</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0A2625 0%, #103F3E 100%);
+            color: #fff;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            padding: 20px 0;
+            margin-bottom: 30px;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            color: #9A7701;
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            color: #B5C3C3;
+            margin-bottom: 20px;
+        }
+        
+        .output-section {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        h2 {
+            font-size: 1.8rem;
+            margin-bottom: 20px;
+            color: #9A7701;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #9A7701;
+        }
+        
+        .results {
+            background: rgba(10, 38, 37, 0.7);
+            border-radius: 5px;
+            padding: 15px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        
+        .match {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-left: 4px solid #9A7701;
+        }
+        
+        .match-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+        
+        .date {
+            font-weight: bold;
+            color: #B5C3C3;
+        }
+        
+        .time {
+            font-size: 0.9rem;
+            color: #9A7701;
+        }
+        
+        .teams {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+        
+        .team {
+            flex: 1;
+            text-align: center;
+            padding: 5px;
+        }
+        
+        .team1 {
+            text-align: left;
+        }
+        
+        .team2 {
+            text-align: right;
+        }
+        
+        .score {
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: #9A7701;
+            margin: 0 10px;
+            min-width: 50px;
+            text-align: center;
+        }
+        
+        .prediction-section {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .prediction {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        
+        .prediction.win {
+            background: #34c759;
+            color: white;
+        }
+        
+        .prediction.lose {
+            background: #f40c27;
+            color: white;
+        }
+        
+        .prediction.live {
+            background: #9A7701;
+            color: white;
+        }
+        
+        .prediction.pending {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .percentage {
+            color: #B5C3C3;
+            font-weight: bold;
+        }
+        
+        .status {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            margin-left: 10px;
+        }
+        
+        .status.upcoming {
+            background: #9A7701;
+        }
+        
+        .status.live {
+            background: #f40c27;
+        }
+        
+        .status.finished {
+            background: #34c759;
+        }
+        
+        .live-time {
+            font-size: 0.8rem;
+            color: #f40c27;
+            margin-left: 10px;
+        }
+        
+        .json-output {
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 5px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+        
+        .no-results {
+            text-align: center;
+            color: #B5C3C3;
+            font-style: italic;
+        }
+        
+        .loading {
+            text-align: center;
+            color: #B5C3C3;
+            font-style: italic;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="output-section">
+            <h2>MATCH PARSER</h2>
+            <div class="results" id="results">
+                <p class="loading">No matches parsed yet. Set HTML content using setHtmlContent().</p>
+            </div>
+            <div class="json-output" id="jsonOutput">{}</div>
+        </div>
+    </div>
+
+    <script>
+        // Variable that will contain the HTML to parse
+        var htmlContentVariable = '';
+        
+        // Function to set HTML content from Android
+        function setHtmlContent(html) {
+            htmlContentVariable = html;
+            // Automatically parse the HTML when it's set
+            parseAndDisplayResults();
+        }
+        
+        // Function to parse HTML and display results
+        function parseAndDisplayResults() {
+            if (!htmlContentVariable) {
+                document.getElementById('results').innerHTML = '<p class="no-results">No HTML content provided</p>';
+                return;
+            }
+            
+            const results = parseMatches(htmlContentVariable);
+            displayResults(results);
+        }
+        
+        // Function to parse matches from HTML (based on Java code)
+        function parseMatches(html) {
+            if (!html) return [];
+
+            try {
+                let matches = [];
+                let currentDate = '';
+                
+                // Create a temporary DOM parser to work with the HTML
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                
+                // Get all nodes with the specified classes
+                let allNodes = doc.querySelectorAll('.leaguedate, .football-table__row_related');
+                
+                for (let i = 0; i < allNodes.length; i++) {
+                    let node = allNodes[i];
+                    
+                    if (node.classList.contains('leaguedate')) {
+                        currentDate = node.innerText.trim();
+                    } else {
+                        let timeElement = node.querySelector('.timezone-time');
+                        let teams = node.querySelectorAll('.teamsize > div');
+                        let percentage = node.querySelector('.one') ? node.querySelector('.one').innerText.trim() : '';
+                        let prediction = node.querySelector('.tipclass') ? 
+                            node.querySelector('.tipclass').innerText.replace(/\n/g, ' ').trim() : '';
+                        let scoreline = node.querySelector('.scoreline') ? 
+                            node.querySelector('.scoreline').innerText.trim() : '';
+                        
+                        let matchStatus = 'upcoming';
+                        let liveTime = '';
+                        let result = '';
+                        
+                        // Check for finished matches (FT)
+                        let ftElement = node.querySelector('.gamesscore:not(:has(*))');
+                        if (ftElement && ftElement.textContent.trim() === 'FT') {
+                            matchStatus = 'finished';
+                        }
+                        
+                        // Check for live matches
+                        let liveEl = node.querySelector('.gamesscorelive');
+                        if (liveEl) {
+                            matchStatus = 'pending';
+                            liveTime = liveEl.textContent.trim();
+                        }
+                        
+                        // Check for result icons
+                        let iconEl = node.querySelector('div[data-for] i');
+                        if (iconEl) {
+                            if (iconEl.classList.contains('gg-check-o')) {
+                                result = 'win';
+                            } else if (iconEl.classList.contains('gg-close-o')) {
+                                result = 'pending';
+                            } else if (iconEl.classList.contains('gg-loadbar-alt')) {
+                                result = 'pending';
+                            }
+                        }
+                        
+                        // Parse score for finished or live matches
+                        let score1 = '-';
+                        let score2 = '-';
+                        if (matchStatus === 'finished' || matchStatus === 'live') {
+                            let scores = scoreline.split(' - ');
+                            if (scores.length >= 2) {
+                                score1 = scores[0].trim();
+                                score2 = scores[1].trim();
+                            }
+                        }
+                        
+                        matches.push({
+                            date: currentDate,
+                            time: timeElement ? timeElement.innerText.trim() : '',
+                            team1: teams[0] ? teams[0].innerText.trim() : '',
+                            team2: teams[1] ? teams[1].innerText.trim() : '',
+                            percentage: percentage,
+                            prediction: prediction,
+                            score: scoreline,
+                            score1: score1,
+                            score2: score2,
+                            liveTime: liveTime,
+                            status: matchStatus,
+                            result: result
+                        });
+                    }
+                }
+                
+                // Remove o primeiro match
+               if (matches.length > 0) {
+                   matches.shift(); // remove o primeiro elemento
+               }
+               return matches;
+                
+            } catch (e) {
+                console.error(e);
+                return [];
+            }
+        }
+        
+        // Function to display match results
+        function displayResults(matches) {
+            const resultsContainer = document.getElementById('results');
+            const jsonOutput = document.getElementById('jsonOutput');
+            
+            if (!matches || matches.length === 0) {
+                resultsContainer.innerHTML = '<p class="no-results">No matches found or parsing error occurred</p>';
+                jsonOutput.textContent = '[]';
+                return;
+            }
+            
+            // Display formatted results
+            resultsContainer.innerHTML = '';
+            matches.forEach(match => {
+                const matchEl = document.createElement('div');
+                matchEl.className = 'match';
+                
+                // Determine status class
+                let statusClass = match.status;
+                
+                // Determine prediction class
+                let predictionClass = match.result;
+                if (predictionClass === '') {
+                    predictionClass = 'pending';
+                }
+                
+                matchEl.innerHTML = `
+                    <div class="match-header">
+                        <span class="date">${match.date}</span>
+                        <div>
+                            <span class="time">${match.time}</span>
+                            ${match.liveTime ? `<span class="live-time">${match.liveTime}'</span>` : ''}
+                            <span class="status ${statusClass}">${statusClass.toUpperCase()}</span>
+                        </div>
+                    </div>
+                    <div class="teams">
+                        <div class="team team1">${match.team1}</div>
+                        <div class="score">${match.score1} - ${match.score2}</div>
+                        <div class="team team2">${match.team2}</div>
+                    </div>
+                    <div class="prediction-section">
+                        <span class="prediction ${predictionClass}">${match.prediction || 'No prediction'}</span>
+                        ${match.percentage ? `<span class="percentage">${match.percentage}</span>` : ''}
+                    </div>
+                    ${match.result ? `<div style="margin-top: 5px; font-size: 0.9rem; color: #B5C3C3;">Result: ${match.result}</div>` : ''}
+                `;
+                
+                resultsContainer.appendChild(matchEl);
+            });
+            
+            // Display JSON output
+            jsonOutput.textContent = JSON.stringify(matches, null, 2);
+            
+            // If AndroidBridge exists (in WebView), call it
+            if (typeof AndroidBridge2 !== 'undefined' && AndroidBridge2.processMatches2) {
+                AndroidBridge2.processMatches2(JSON.stringify(matches));
+            }
+        }
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            // Auto-run if we have HTML content already set
+            if (htmlContentVariable) {
+                parseAndDisplayResults();
+            }
+            
+            // Add a test button for demonstration
+            const buttonContainer = document.createElement('div');
+            buttonContainer.style.marginTop = '20px';
+            buttonContainer.style.textAlign = 'center';
+            
+            const testBtn = document.createElement('button');
+            testBtn.textContent = 'Test with Sample HTML';
+            testBtn.style.padding = '10px 20px';
+            testBtn.style.backgroundColor = '#9A7701';
+            testBtn.style.color = 'white';
+            testBtn.style.border = 'none';
+            testBtn.style.borderRadius = '5px';
+            testBtn.style.cursor = 'pointer';
+            testBtn.style.fontSize = '16px';
+            
+            testBtn.onclick = function() {
+                // Sample HTML with match structure
+                const sampleHtml = `
+                    <div class="leaguedate">Today, January 15</div>
+                    <div class="football-table__row_related">
+                        <span class="timezone-time">14:00</span>
+                        <div class="teamsize">
+                            <div>Manchester United</div>
+                            <div>Manchester City</div>
+                        </div>
+                        <div class="one">65%</div>
+                        <div class="tipclass">Home Win</div>
+                        <div class="scoreline">2 - 1</div>
+                        <div class="gamesscore">FT</div>
+                        <div data-for="result">
+                            <i class="gg-check-o"></i>
+                        </div>
+                    </div>
+                    <div class="football-table__row_related">
+                        <span class="timezone-time">16:30</span>
+                        <div class="teamsize">
+                            <div>Chelsea</div>
+                            <div>Liverpool</div>
+                        </div>
+                        <div class="one">45%</div>
+                        <div class="tipclass">Draw</div>
+                        <div class="scoreline">1 - 1</div>
+                        <div class="gamesscorelive">67'</div>
+                    </div>
+                    <div class="leaguedate">Tomorrow, January 16</div>
+                    <div class="football-table__row_related">
+                        <span class="timezone-time">20:00</span>
+                        <div class="teamsize">
+                            <div>Arsenal</div>
+                            <div>Tottenham</div>
+                        </div>
+                        <div class="one">55%</div>
+                        <div class="tipclass">Away Win</div>
+                        <div class="scoreline"></div>
+                    </div>
+                `;
+                setHtmlContent(sampleHtml);
+            };
+            
+            buttonContainer.appendChild(testBtn);
+            
+            // Insert before the output section
+            const outputSection = document.querySelector('.output-section');
+            outputSection.insertBefore(buttonContainer, outputSection.firstChild);
+        });
+
+    </script>
+</body>
+</html>
